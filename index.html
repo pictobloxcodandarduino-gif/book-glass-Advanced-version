@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>کتابخانه شیشه‌ای پیشرفته</title>
+<style>
+/* ===== پایه ===== */
+:root { --bg:#e0f7fa; --text:#000; --card:#ffffff30; --muted:#555; --accent:#2196f3; --primary:#4caf50; }
+body { margin:0; font-family:sans-serif; background:var(--bg); color:var(--text); transition:background 0.4s,color 0.4s; }
+.dark { --bg:#121212; --text:#eee; --card:#1e1e1e80; --muted:#bbb; --accent:#64b5f6; --primary:#81c784; }
+.aurora { position:fixed; inset:0; background:linear-gradient(120deg,#00bcd4,#4caf50,#ffffff);
+  filter:blur(150px); z-index:-1; animation:auroraMove 15s infinite alternate; }
+@keyframes auroraMove { from{transform:translateX(-10%);} to{transform:translateX(10%);} }
+
+/* ===== ورود ===== */
+#authBox { position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(12px);
+  display:flex; align-items:center; justify-content:center; z-index:9999; }
+#authBox .card { background:rgba(20,25,35,0.85); padding:26px; width:360px; border-radius:20px;
+  border:1px solid rgba(255,255,255,0.1); text-align:center; color:white; animation:fadeIn 0.6s; }
+@keyframes fadeIn { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+#authBox input { width:100%; padding:10px; margin-top:10px; border-radius:10px; border:none;
+  background:#ffffff22; color:white; transition:0.25s; }
+#authBox input::placeholder{color:#ddd;}
+#authBox input:focus { outline:none; background:#ffffff33; }
+#authBox button { width:100%; padding:10px; margin-top:15px; border:none; border-radius:10px;
+  background:#50a8ff; font-size:16px; cursor:pointer; color:white; transition:0.25s; }
+#authBox button:hover { background:#2196f3; }
+#switchAuth { margin-top:8px; font-size:0.9em; color:#cfe7ff; cursor:pointer; }
+#authErr { color:#ff5d6c; display:none; }
+.shake { animation:shake 0.35s; }
+@keyframes shake { 0%{transform:translateX(0);}25%{transform:translateX(-5px);}
+ 50%{transform:translateX(5px);}75%{transform:translateX(-5px);}100%{transform:translateX(0);} }
+
+/* ===== فرم کتاب ===== */
+.container { padding:20px; max-width:1000px; margin:auto; }
+.toolbar { display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+.toolbar input, .toolbar select, .toolbar button { padding:10px; border-radius:10px; border:1px solid #aaa; background:#fff; }
+.dark .toolbar input, .dark .toolbar select, .dark .toolbar button { background:#1e1e1e; color:#eee; border-color:#444; }
+form { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:18px; }
+form input, form textarea, form select { padding:10px; border-radius:10px; border:1px solid #aaa; }
+form textarea { grid-column:1/-1; min-height:90px; }
+form button { padding:10px; border:none; border-radius:10px; background:var(--primary); color:white; cursor:pointer; transition:0.25s; }
+form button:hover { filter:brightness(0.95); }
+
+/* ===== کارت‌ها ===== */
+#cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:15px; }
+.card { background:var(--card); border-radius:15px; overflow:hidden; color:inherit;
+  backdrop-filter:blur(8px); display:flex; flex-direction:column; box-shadow:0 4px 10px rgba(0,0,0,0.1);
+  transition:transform 0.25s; }
+.card:hover { transform:translateY(-4px); }
+.card img { width:100%; height:160px; object-fit:cover; background:#ddd; }
+.card-body { padding:10px; flex:1; }
+.card-title { font-weight:bold; margin-bottom:6px; }
+.card-meta { font-size:0.9em; margin-bottom:5px; color:var(--muted); }
+.card-desc { font-size:0.9em; color:var(--muted); }
+.card-tags { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+.tag { font-size:0.75em; padding:4px 8px; border-radius:999px; background:#ffffff55; color:#000; }
+.dark .tag { background:#2a2a2a; color:#ddd; }
+.card-actions { display:flex; gap:6px; margin:10px; }
+.chip { flex:1; background:var(--accent); border:none; border-radius:8px; color:white; cursor:pointer; padding:8px; transition:0.25s; }
+.chip:hover { filter:brightness(1.05); }
+.btn { flex:1; border:none; border-radius:8px; cursor:pointer; padding:8px;
+  background:linear-gradient(180deg, rgba(255,93,108,.35), rgba(255,93,108,.2)); color:white; transition:0.25s; }
+.btn:hover { filter:brightness(1.08); }
+.btn-edit { background:linear-gradient(180deg, rgba(76,175,80,.35), rgba(76,175,80,.2)); }
+.notice { text-align:center; padding:20px; font-size:1.05em; color:var(--muted); }
+
+/* ===== آمار ===== */
+#stats { margin:18px 0; font-size:0.95em; text-align:center; color:var(--muted); }
+.separator { height:1px; background:#00000018; margin:12px 0; }
+.dark .separator { background:#ffffff22; }
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+
+<!-- فرم ورود/ثبت‌نام -->
+<div id="authBox">
+  <div class="card">
+    <h2 id="authTitle">ثبت‌نام</h2>
+    <input id="authName" placeholder="نام کاربری...">
+    <input id="authEmail" placeholder="ایمیل..." type="email">
+    <input id="authPass" type="password" placeholder="رمز عبور...">
+    <button id="authBtn">ادامه</button>
+    <p id="authErr"></p>
+    <div id="switchAuth">حساب داری؟ برو به ورود</div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="toolbar">
+    <input id="search" placeholder="🔍 جستجو در عنوان/نویسنده/توضیحات/دسته‌بندی">
+    <select id="sort">
+      <option value="date_desc">مرتب‌سازی: جدیدترین</option>
+      <option value="date_asc">مرتب‌سازی: قدیمی‌ترین</option>
+      <option value="title_asc">مرتب‌سازی: عنوان (الف→ی)</option>
+      <option value="title_desc">مرتب‌سازی: عنوان (ی→الف)</option>
+      <option value="author_asc">مرتب‌سازی: نویسنده (الف→ی)</option>
+      <option value="author_desc">مرتب‌سازی: نویسنده (ی→الف)</option>
+    </select>
+    <button id="clearSearch">پاک کردن جستجو</button>
+    <button id="toggleTheme">🌙 تغییر حالت</button>
+    <button id="clearMine">🗑 حذف کتاب‌های من</button>
+  </div>
+
+  <form id="bookForm">
+    <input id="title" placeholder="عنوان کتاب" required>
+    <input id="author" placeholder="نویسنده (الزامی)" required>
+    <select id="category">
+      <option value="">دسته‌بندی...</option>
+      <option>رمان</option><option>علمی</option><option>تاریخی</option><option>فلسفه</option>
+    </select>
+    <input id="tags" placeholder="برچسب‌ها (با کاما جدا کن)">
+    <textarea id="desc" placeholder="توضیحات..."></textarea>
+    <input type="file" id="coverFile" accept="image/*">
+    <input type="file" id="pdfFile" accept="application/pdf">
+    <button type="submit">➕ اضافه کردن کتاب</button>
+    <button type="button" id="resetBtn">🔄 ریست فرم</button>
+  </form>
+
+  <div id="stats"></div>
+  <div class="separator"></div>
+  <div id="cards"></div>
+</div>
+
+<script>
+/* ===== ورود/ثبت‌نام ===== */
+let authMode = "signup";
+const authTitle = document.getElementById("authTitle");
+const authErr   = document.getElementById("authErr");
+const authBtn   = document.getElementById("authBtn");
+const switchAuth= document.getElementById("switchAuth");
+
+const getStoredUser = () => ({
+  name:  localStorage.getItem("gl_auth_name") || "",
+  email: localStorage.getItem("gl_auth_email") || "",
+  pass:  localStorage.getItem("gl_auth_pass") || ""
+});
+
+function setAuthMode(mode){
+  authMode = mode;
+  authTitle.innerText = mode === "signup" ? "ثبت‌نام" : "ورود";
+  switchAuth.innerText = mode === "signup" ? "حساب داری؟ برو به ورود" : "حساب نداری؟ برو به ثبت‌نام";
+}
+
+(function initAuthMode(){
+  const u = getStoredUser();
+  if(u.name && u.email && u.pass) setAuthMode("login");
+  else setAuthMode("signup");
+})();
+
+switchAuth.addEventListener("click",()=>{
+  setAuthMode(authMode === "signup" ? "login" : "signup");
+  authErr.style.display="none";
+});
+
+authBtn.addEventListener("click", handleAuth);
+function handleAuth(){
+  const name  = document.getElementById("authName").value.trim();
+  const email = document.getElementById("authEmail").value.trim();
+  const pass  = document.getElementById("authPass").value.trim();
+
+  if(authMode === "signup"){
+    if(!name || !email || pass.length < 3){
+      showAuthErr("نام، ایمیل و رمز معتبر وارد کن (رمز حداقل ۳ کاراکتر)");
+      return;
+    }
+    localStorage.setItem("gl_auth_name", name);
+    localStorage.setItem("gl_auth_email", email);
+    localStorage.setItem("gl_auth_pass", pass);
+    document.getElementById("authBox").style.display="none";
+    alert(`ثبت‌نام موفق! خوش آمدی ${name}`);
+    setAuthMode("login");
+  } else {
+    const u = getStoredUser();
+    if(name === u.name && email === u.email && pass === u.pass){
+      document.getElementById("authBox").style.display="none";
+      alert(`ورود موفق! خوش آمدی ${name}`);
+    } else {
+      showAuthErr("نام، ایمیل یا رمز اشتباه است!");
+    }
+  }
+}
+function showAuthErr(msg){
+  authErr.innerText = msg;
+  authErr.style.display = "block";
+  authErr.classList.remove("shake");
+  // trigger reflow
+  void authErr.offsetWidth;
+  authErr.classList.add("shake");
+}
+
+/* ===== حالت تاریک ===== */
+const toggleThemeBtn = document.getElementById("toggleTheme");
+(function initTheme(){
+  const saved = localStorage.getItem("gl_theme") || "light";
+  if(saved === "dark") document.body.classList.add("dark");
+  toggleThemeBtn.innerText = document.body.classList.contains("dark") ? "☀️ حالت روشن" : "🌙 تغییر حالت";
+})();
+toggleThemeBtn.addEventListener("click", ()=>{
+  document.body.classList.toggle("dark");
+  const isDark = document.body.classList.contains("dark");
+  localStorage.setItem("gl_theme", isDark ? "dark" : "light");
+  toggleThemeBtn.innerText = isDark ? "☀️ حالت روشن" : "🌙 تغییر حالت";
+});
+
+/* ===== کتاب‌ها و وضعیت ===== */
+const STORAGE_KEY = "glass_library_books_v3";
+const state = { books:[], pdfSessionMap:new Map(), sort:"date_desc" };
+const el = {
+  form:document.getElementById("bookForm"),
+  title:document.getElementById("title"),
+  author:document.getElementById("author"),
+  desc:document.getElementById("desc"),
+  category:document.getElementById("category"),
+  tags:document.getElementById("tags"),
+  coverFile:document.getElementById("coverFile"),
+  pdfFile:document.getElementById("pdfFile"),
+  resetBtn:document.getElementById("resetBtn"),
+  search:document.getElementById("search"),
+  sort:document.getElementById("sort"),
+  clearSearch:document.getElementById("clearSearch"),
+  clearMine:document.getElementById("clearMine"),
+  stats:document.getElementById("stats"),
+  cards:document.getElementById("cards")
+};
+
+function loadBooks(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    state.books = raw ? JSON.parse(raw) : [];
+  }catch(e){ console.warn(e); state.books = []; }
+}
+function saveBooks(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.books));
+  }catch(e){ console.warn(e); }
+}
+function fileToDataURL(file){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateStats(items){
+  const total = state.books.length;
+  const shown = items.length;
+  const mine = state.books.filter(b => b.owner === getStoredUser().name).length;
+  el.stats.textContent = `مجموع کتاب‌ها: ${total} | نمایش داده‌شده: ${shown} | کتاب‌های من: ${mine}`;
+}
+
+function filterAndSortBooks(query=""){
+  const q = query.trim().toLowerCase();
+  let items = !q ? [...state.books] : state.books.filter(b=>{
+    const t = (b.title||"").toLowerCase();
+    const a = (b.author||"").toLowerCase();
+    const d = (b.desc||"").toLowerCase();
+    const c = (b.category||"").toLowerCase();
+    const tags = (b.tags||[]).join(",").toLowerCase();
+    return t.includes(q) || a.includes(q) || d.includes(q) || c.includes(q) || tags.includes(q);
+  });
+  switch(state.sort){
+    case "date_desc": items.sort((x,y)=> y.createdAt - x.createdAt); break;
+    case "date_asc":  items.sort((x,y)=> x.createdAt - y.createdAt); break;
+    case "title_asc": items.sort((x,y)=> (x.title||"").localeCompare(y.title||"")); break;
+    case "title_desc":items.sort((x,y)=> (y.title||"").localeCompare(x.title||"")); break;
+    case "author_asc":items.sort((x,y)=> (x.author||"").localeCompare(y.author||"")); break;
+    case "author_desc":items.sort((x,y)=> (y.author||"").localeCompare(x.author||"")); break;
+  }
+  return items;
+}
+
+function renderBooks(filterText=""){
+  const items = filterAndSortBooks(filterText);
+  el.cards.innerHTML = "";
+  updateStats(items);
+
+  if(items.length === 0){
+    const empty=document.createElement("div");
+    empty.className="notice";
+    empty.innerHTML="📭 هنوز کتابی اضافه نشده یا نتیجه‌ای مطابق جستجو نیست.";
+    el.cards.appendChild(empty);
+    return;
+  }
+
+  const currentName = getStoredUser().name;
+
+  items.forEach(b=>{
+    const card=document.createElement("div");card.className="card";
+    const img=document.createElement("img");img.alt="جلد کتاب";
+    img.src=b.coverDataURL||"https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=600&auto=format&fit=crop";
+    card.appendChild(img);
+
+    const body=document.createElement("div");body.className="card-body";
+    const titleEl=document.createElement("div");titleEl.className="card-title";titleEl.textContent=`«${b.title}»`;
+    const metaEl=document.createElement("div");metaEl.className="card-meta";
+    const cat = b.category ? ` • ${b.category}` : "";
+    metaEl.textContent=(b.author||"نویسنده نامشخص") + cat;
+    const ownerEl=document.createElement("div");ownerEl.className="card-meta";ownerEl.textContent=`👤 سازنده: ${b.owner||"نامشخص"}`;
+    const descEl=document.createElement("div");descEl.className="card-desc";descEl.textContent=b.desc||"بدون توضیح.";
+
+    const tagsWrap=document.createElement("div");tagsWrap.className="card-tags";
+    (b.tags||[]).forEach(tag=>{
+      const t=document.createElement("span");t.className="tag";t.textContent=tag;
+      tagsWrap.appendChild(t);
+    });
+
+    body.appendChild(titleEl);
+    body.appendChild(metaEl);
+    body.appendChild(ownerEl);
+    body.appendChild(descEl);
+    if((b.tags||[]).length) body.appendChild(tagsWrap);
+    card.appendChild(body);
+
+    const actionsWrap=document.createElement("div");actionsWrap.className="card-actions";
+    const pdfURL=state.pdfSessionMap.get(b.id);
+    if(pdfURL){
+      const chipEl=document.createElement("button");
+      chipEl.className="chip";chipEl.textContent="مشاهدهٔ PDF";
+      chipEl.onclick=()=>window.open(pdfURL,"_blank");
+      actionsWrap.appendChild(chipEl);
+    }
+
+    // ویرایش فقط برای مالک
+    if(b.owner === currentName){
+      const editBtn=document.createElement("button");
+      editBtn.className="chip btn-edit";
+      editBtn.textContent="✏️ ویرایش";
+      editBtn.onclick=()=>openEditDialog(b.id);
+      actionsWrap.appendChild(editBtn);
+    }
+
+    // حذف فقط برای مالک
+    if(b.owner === currentName){
+      const delBtn=document.createElement("button");
+      delBtn.className="btn";delBtn.textContent="🗑 حذف";
+      delBtn.onclick=()=>{ if(confirm("آیا مطمئن هستی؟")){
+        const i=state.books.findIndex(x=>x.id===b.id);
+        if(i>=0){
+          state.books.splice(i,1);
+          saveBooks();
+          const url=state.pdfSessionMap.get(b.id);
+          if(url){ URL.revokeObjectURL(url); state.pdfSessionMap.delete(b.id); }
+          renderBooks(el.search.value);
+        }
+      }};
+      actionsWrap.appendChild(delBtn);
+    }
+
+    card.appendChild(actionsWrap);
+    el.cards.appendChild(card);
+  });
+}
+
+function openEditDialog(id){
+  const b = state.books.find(x=>x.id===id);
+  if(!b) return;
+  const title = prompt("عنوان جدید:", b.title||"");
+  if(title===null) return;
+  const author = prompt("نویسنده جدید:", b.author||"");
+  if(author===null) return;
+  const category = prompt("دسته‌بندی جدید:", b.category||"");
+  if(category===null) return;
+  const desc = prompt("توضیحات جدید:", b.desc||"");
+  if(desc===null) return;
+
+  b.title = title.trim();
+  b.author = author.trim();
+  b.category = category.trim();
+  b.desc = desc.trim();
+  saveBooks();
+  renderBooks(el.search.value);
+}
+
+/* ===== رویدادها ===== */
+el.form.addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const title=el.title.value.trim();
+  const author=el.author.value.trim();
+  const desc=el.desc.value.trim();
+  const category=el.category.value.trim();
+  const tags=(el.tags.value||"").split(",").map(t=>t.trim()).filter(Boolean);
+  const coverFile=el.coverFile.files?.[0]||null;
+  const pdfFile=el.pdfFile.files?.[0]||null;
+
+  if(!title || !author){
+    alert("عنوان و نویسنده الزامی هستند.");
+    return;
+  }
+
+  const id="book_"+Date.now()+"_"+Math.floor(Math.random()*10000);
+  let coverDataURL=null;
+  if(coverFile){
+    try{ coverDataURL=await fileToDataURL(coverFile); }catch(e){ console.warn(e); }
+  }
+
+  const currentUser = getStoredUser().name;
+  const book={ id, title, author, desc, category, tags, coverDataURL, owner: currentUser, createdAt: Date.now() };
+
+  state.books.unshift(book);
+  saveBooks();
+
+  if(pdfFile){
+    try{
+      const pdfURL=URL.createObjectURL(pdfFile);
+      state.pdfSessionMap.set(id,pdfURL);
+    }catch(e){ console.warn(e); }
+  }
+
+  renderBooks(el.search.value);
+  el.form.reset();
+});
+
+el.resetBtn.addEventListener("click",()=>{ el.form.reset(); });
+
+el.search.addEventListener("input", e=>{ renderBooks(e.target.value); });
+
+el.sort.addEventListener("change", e=>{ state.sort = e.target.value; renderBooks(el.search.value); });
+
+el.clearSearch.addEventListener("click",()=>{ el.search.value=""; renderBooks(""); });
+
+// حذف کتاب‌های متعلق به کاربر فعلی (فقط مالکِ هر کتاب حذف می‌شود)
+el.clearMine.addEventListener("click",()=>{
+  const me = getStoredUser().name;
+  if(!me){ alert("ابتدا وارد شو."); return; }
+  if(confirm("همهٔ کتاب‌های شما حذف شوند؟")){
+    const keep = [];
+    for(const b of state.books){
+      if(b.owner === me){
+        const url = state.pdfSessionMap.get(b.id);
+        if(url){ URL.revokeObjectURL(url); state.pdfSessionMap.delete(b.id); }
+      } else {
+        keep.push(b);
+      }
+    }
+    state.books = keep;
+    saveBooks();
+    renderBooks(el.search.value);
+  }
+});
+
+/* ===== شروع ===== */
+loadBooks();
+renderBooks("");
+</script>
+</body>
+</html>
